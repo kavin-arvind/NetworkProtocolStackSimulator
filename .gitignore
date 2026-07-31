@@ -1,0 +1,11 @@
+*.aux
+*.bbl
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.blg
+*__pycache__*
+*output.txt

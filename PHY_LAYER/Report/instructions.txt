@@ -1,0 +1,4 @@
+We first run reciever.py so that its ready to listen. Then sender.py is run to send the signal. The following commands are used to run them.
+
+Reciever - command - "python receiver.py"
+sender   - command - "python sender.py input.txt"

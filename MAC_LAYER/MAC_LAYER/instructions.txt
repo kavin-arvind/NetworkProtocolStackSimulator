@@ -1,0 +1,8 @@
+To run the code:
+
+Change MY_NODE_ID in mac_header.py to an appropriate number (< 3) and ensure it is unique for all devices
+Now run the layer by typing python .\mac.py and then the MAC layer is activated
+To transmit the messages in "input.txt". Press Enter (TRIGGER) to queue up the message
+Enter can be pressed at anytime during the run of the program inorder to queue up messages (Note that this has no effect if all messages have been queued)
+
+When a message is received/sent we write it into "output.txt" in the appropriate format. 

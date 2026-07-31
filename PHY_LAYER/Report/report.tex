@@ -1,0 +1,260 @@
+\documentclass[12pt]{article}
+\usepackage[margin=3cm]{geometry}
+\usepackage{blindtext}
+\usepackage{chngcntr}
+\counterwithin*{section}{part}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{subfig}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\usepackage{xcolor}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=green,
+    urlcolor=red
+}
+\usetikzlibrary{quotes, angles, decorations.markings, intersections}
+\usetikzlibrary{calc,patterns,angles,quotes, 3d, intersections, positioning, shapes, automata, positioning}
+\newcommand{\tbox}[1]{\noindent\fbox{\parbox{\textwidth}{#1}}}
+\setlist[itemize]{topsep=0cm,parsep=0cm,itemsep=0cm}
+
+\newcommand{\headingbox}[1]{
+    \begin{center}
+        \fbox{
+            \parbox{0.9\linewidth}{
+                \textbf{\Large #1}
+            }
+        }
+    \end{center}
+}
+
+\title{Networks Lab-2}
+\author{Rishabh Raj Prakash(22B0926)\\Nikil S (22B0963)\\Kavin Arvind(22B1019)\\K.S. Shriram Kumar(22B1280)}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\newpage
+
+\part{PHY layer}
+
+\section{Introduction}
+
+The given problem is to implement a physical Network layer to communicate 
+bitstrings across devices just using audio signals/systems.
+
+\noindent The problem statement consisted of primarily two parts:
+ \subsection{Encoding:} There are two bits in the message to be sent (say \(M_s\)) which are flipped. 
+    The input is to be \textbf{encoded} as \(M_s\) and sent such that despite these flipped bits the 
+    message can be decoded into the original message and the bits which were flipped can also be identified. 
+
+    The way to do this is to introduce some redundant bits in the encoding which in turn helps us detect and
+    \textbf{correct} these bit-flips/errors. 
+
+    \subsection{Physical data transfer:} Apart from the encoding we also 
+    need to find a way to encode the signals as audio signals to be send by one device and received by another. This signal is used to analyse and obtain the message from it.
+    The exact method which this is done using is explained in detail later. 
+
+
+\section{Encoding}
+As explained before, we need to encode the signal/bitstring such that even if there 
+are bitflips/errors in the encoding we are able to fix them and infact get the locations of such errors. 
+
+\subsection{BCH encoding}
+\label{subsubsec: bch_encoding}
+Bose–Chaudhuri–Hocquenghem was the coding scheme we chose for this lab. It was implemented already in 
+\texttt{python-bchlib} which we utilized. 
+
+It is very convenient since the message to be sent (\(M_s\)) is just \texttt{data + enc}, 
+where enc is the redundant bits-string maintained to decode the initial bit strings even with bit errors. 
+
+The encoding is done using a polynomial and the data we want to send as inputs which then
+generated the redundant bits. 
+Both of these are passed as parameters to the \texttt{BCH.encode()} function. The polynomial is predefined 
+in the library and which polynomial is used is denoted by an integer parameter. 
+
+\subsection{Message Strucuture}
+
+The message that is sent (\(M_s\)) consists of three things 
+\begin{enumerate}[itemsep = 0cm, topsep = 0cm]
+    \item \textbf{Preamble:} The beginning of the message has 5 bits to denote the 
+    size of the message sent and 5 bits to denote the size of the CRC. Note that this is not the size of \(M_s\), rather the size of the input. 
+    \item \textbf{Data:} The actual message/bit-string to be sent
+    \item \textbf{Encoding:} The bits obtained from the \texttt{bch} encoding that enable error correction
+\end{enumerate}
+
+\section{Sending bits with frequencies}
+\label{section: bit_frequencies}
+We use 18 frequencies to achieve audio communication. Out of which 16 frequencies represents numbers of 4 bit size, i.e, 1st frequency represent `0000', 2nd represent `0001', and so on until the 16th one representing `1111'.
+One more frequency is used to mark the end of the communication session and another is used in between two 4-bit signals as a gap frequency to differentiate between two consecutive 4-bit signals.
+
+\section{Sender}
+The message structure is such that, it starts with a preamble, actual message, and a CRC which helps in retrieving the message in case of bit errors.
+So, the signal we send consists of three parts which are explained below.
+
+\subsection{Encoding}
+The message is encoded using BCH encoding scheme. As explained earlier in \ref{subsubsec: bch_encoding} where the message is sent as data along with encryption which is redundant to decode the initial bit strings even with bit errors.
+To do this, we pad the message with zeros to make it to the nearest byte size, and apply a function \texttt{BCH.encode()} to get the encoded string.
+
+\subsection{Adding preamble}
+As we got the encoded string to send, now we have to add a preamble of size of the actual message and the CRC for the reciever to listen correctly.
+The length of the message is sent as a 5 bit value (maximum 32 bits message size), followed by the length of CRC of 5 bit size. So a total of 10 bits is required.
+
+\subsection{Sending}
+We structure the signal as preamble, message and CRC.
+As we have got the actual bits to send, now we are ready to send them. An important problem is that, since we are sending as 4-bit signals, we would have to pad the encoding with zeros at the end.
+This padding could later be removed at reciever end by just seeing the length of the message which is sent in the preamble.
+
+\section{Receiver}
+
+The receiver continuously records the audio signal in discrete chunks, of predefined size, and identifies the major frequency in every chunk. This is done using the help 
+of a fourier transform to convert the time varying signal into the frequency domain.
+
+\subsection{Signal Translation}
+It generates an array of the dominant frequencies in each chunk of the signal and converts the signal into a bitstring by matching it with frequency map associated with 4-bit length signals, or the other two as mentioned in section \ref{section: bit_frequencies}.
+
+So in the array of frequencies for each frequency there are 18 possibilities:
+\\
+For each of the 18 frequencies, if
+\[
+    | \text{frequency detected} - \text{frequency for $frequency_i$}| < \text{threshold} \\
+\]
+then its detected.
+
+% \begin{enumerate}[itemsep = 0cm, topsep  = 0cm]
+%     \item \textbf{0000:} \(|\text{frequency detected} - \text{frequency for 0000}|< \text{threshold}\)
+%     \item \textbf{0001:} \(|\text{frequency detected} - \text{frequency for 0001}|< \text{threshold}\)
+%     \item ..
+%     \item \textbf{stop frequency :}
+%     \item \textbf{stop frequency :} 
+% \end{enumerate}
+
+\subsection{Interpreting the signal}
+So the message received is something like this \(111|||1111|||1111||000||00||\)
+This would correspond to `11100'. The receiver has a simple algorithm to interpret bitstring 
+from messages of the initial type. After obtaining this, the preamble tells 
+us how many of the initial bits corresponding to the data and the remaining correspond to the encoding.    
+
+This enables us to use the \texttt{bch.decode()} function to use the corrupted data and corrupted encoding.  
+Thus we are able to correct bits.  
+
+\subsection{Deciding on when to stop}
+Since we use a seperate frequency to mark the end, we just wait to recieve this frequency and stop on listening to it. We also have a maximum time for which the program should run so that the program terminates after sufficient time even if some error happens and if we fail to listen to this stopping frequency.
+
+\subsection{Decoding}
+The receiver then does the necessary padding to the message and then uses the function to identify and rectify the errors if any. The padding is needed as the function accepts input only in the form of bytes so extra zeroes are appended as necessary.
+After decoding, since we know the length of the message from the preamble, we just take the required bits and that would be our final message which we intended to send.
+
+\newpage
+
+\part{MAC layer}
+
+\section{Introduction}
+
+In a wireless network where multiple devices communicate, a reliable protocol is needed to manage access to the shared medium. This is essential to avoid data collisions, ensure fair access, and provide error detection mechanisms. 
+One such protocol involves the use of the \textbf{RTS-CTS} (Request to Send – Clear to Send) mechanism along with \textbf{ACK} (Acknowledgement) messages. Carrier Sense Multiple Access is also done along with this 
+to prevent collision (by default). This protocol is referred to as CSMA-CA. 
+
+\section{MAC Overview}
+
+\textbf{Medium Access Control (MAC)} is a sub-layer of the data link layer responsible for controlling how multiple devices access the shared medium in a network. Every device in the network has a unique node ID and, by default, stays in \textbf{receiver mode}. When a device wishes to transmit data, it follows a series of steps to ensure that it can do so without causing collisions with other devices.
+
+The goal of MAC is to ensure:
+
+\begin{itemize}
+    \item Devices can communicate without interference.
+    \item Devices follow a collision-avoidance mechanism.
+\end{itemize}
+
+To facilitate this, the MAC protocol uses the \textbf{RTS-CTS} mechanism to manage communication attempts and avoid collisions. 
+\section{Carrier Sense}
+Our system by default probes the medium whenever possible. If it detects any form of significant transmissions in the medium 
+it waits for a while before trying to transmit the message. This helps us to prevent very easily 
+avoidable collisions. Now any collision can be prevented if a sender is made to 
+wait long enough that it can carrier sense the transmission of any other device.  
+
+\section{RTS-CTS Mechanism}
+
+The process begins when a device, which we will call the \textbf{sender}, wants to transmit a message to another device, called the \textbf{receiver}:
+
+\subsection{Request to Send (RTS)}
+
+\begin{itemize}
+    \item The sender device initiates communication by sending a \textbf{Request to Send (RTS)} message to all devices in the network.
+    \item The RTS message includes crucial information such as:
+        \begin{itemize}
+            \item Sender’s node ID.
+            \item Receiver’s node ID (the intended destination).
+            \item Estimated total time for the data transfer (Network Allocation Vector).
+        \end{itemize}
+\end{itemize}
+
+All devices in the network hear the RTS message (May not due to hidden terminal problem but not applicable in this scenario). However, only the device with the matching destination node ID, the intended \textbf{receiver}, responds. 
+
+\subsection{Clear to Send (CTS)}
+
+\begin{itemize}
+    \item If the receiver receives an \textbf{RTS}, it sends a \textbf{Clear to Send (CTS)} message back to the sender, granting permission to begin the data transmission
+    \item If multiple \textbf{RTS} messages are being transmitted simultaneously, they are assumed to collide and become unintelligble
+    \item In the case of multiple RTS messages, the receiver does not send a CTS, preventing any one sender from monopolizing the communication channel
+\end{itemize}
+
+\subsection{Collision Avoidance}
+
+If a sender does not receive a CTS after sending its RTS, it assumes that the receiver detected potential collisions and thus refrained from responding. The sender then waits for a random time interval before attempting to resend the RTS. This random backoff mechanism reduces the chance of repeated collisions. The process repeats until the sender successfully receives a CTS.
+
+\section{Data Transmission and Silence Periods}
+
+Once the sender receives the \textbf{CTS} from the receiver, it proceeds to send the actual data message. While the transmission occurs:
+
+\begin{itemize}
+    \item All other devices in the network, having overheard the RTS and CTS, will remain silent for the duration of the transmission, as specified in the \textit{estimated total time} mentioned in the RTS.
+    \item This ensures that no other devices will attempt to send data and disrupt the ongoing transmission.
+\end{itemize}
+
+When any other device wishes to send its own message, it must first wait for a random period of complete silence (no transmissions in the network). If it hears another device's transmission before this period elapses, it waits for another random time interval before attempting to send its RTS.
+This makes sure that any device will hear some other device transmitting incase it is not the first to transmit. The waiting period granularity is chosen appropriately. 
+\section{Acknowledgement (ACK)}
+
+After the data transmission is completed, the receiver sends an \textbf{Acknowledgement (ACK)} back to the sender to confirm successful receipt of the data. This step ensures data integrity and guarantees the reliability of the transmission.
+
+If the sender does not receive an ACK within a specified time frame, it assumes that the transmission failed (due to possible collisions, interference, or other errors). In this case:
+
+\begin{itemize}
+    \item The sender waits for a random silence interval.
+    \item It resends the RTS and repeats the process until it successfully receives both a CTS and an ACK.
+\end{itemize}
+\section{Broadcasting}
+Note that it is possible that a single device wants to broadcast to multiple devices. In this case 
+\textbf{ACK, CTS} may clash. To prevent this we send back CTS only for the lower ID and Acknowledgements will be 
+sent lower ID device first. Thus there will not be clashes and both will be able to receive the message. Once acknowledgement is received 
+on one device we note that and only transmit to the other device.   
+\\
+
+In this protocol, the combination of RTS, CTS, and ACK messages ensures an orderly and collision-free communication process. The sender follows these steps to ensure that its data is transmitted without interference from other devices, while the use of random backoff and silence periods helps prevent persistent collisions.
+
+\begin{itemize}
+    \item The \textbf{RTS-CTS} handshake mechanism helps in avoiding collisions.
+    \item The \textbf{ACK} ensures that the transmission was successful, and if not, the sender retries the process.
+\end{itemize}
+
+This approach optimizes the network's efficiency and ensures that devices do not transmit simultaneously, preventing data loss and maintaining communication integrity.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.5\textwidth]{images/MAC_flow_chart.png}
+    \caption*{CSMA-CA Flow Chart}
+    \label{fig:sample_image}
+\end{figure}
+
+\end{document}
